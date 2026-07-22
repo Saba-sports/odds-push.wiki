@@ -47,7 +47,8 @@ We use RabbitMQ as the message broker, distributing data based on the standard A
 
 * **Transmission Framework**: Recommend using native RabbitMQ Client for integration.
 * **Exchange Type**: Topic. This allows flexible filtering of data for specific events or sports via Routing Keys.
-* **Exchange Name**: Provided separately.
+* **SiteName**: Provided separately.
+* **Exchange Name**: saba.oddspush:{SiteName}
 
 ### 2.1.2 Backup Channel (Recovery) RESTful API
 
@@ -83,9 +84,9 @@ For efficiency and ease of development, the entire system uses JSON as the seria
 
 OddsPush uses Topic Exchange mode. You must create your own Queue and bind it to the provided Exchange.
 
-* **Exchange Name**: Provided separately
+* **Exchange Name**: saba.oddspush:{SiteName}
 * **Exchange Type**: topic
-* **Queue Naming**: Provided separately
+* **Queue Naming**: User-Defined. Example: events-topic, soocer-events-topic, markets-topic...
 * **Queue Configuration**：`durable: false, exclusive: true, autoDelete: true`
 * **Routing Key Rules**:
   Hierarchical routing keys support on-demand subscription.
