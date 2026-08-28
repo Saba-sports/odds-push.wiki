@@ -637,7 +637,9 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `americanPrice` | Decimal | American odds |
 
 # 5. Recovery API (RESTful)
-When RabbitMQ push is interrupted, the version lags, or a full synchronization is required upon restart, proactive recovery can be performed via the following RESTful APIs. The entire system follows a 10-times-per-minute frequency limit.
+When RabbitMQ push notifications are interrupted, versions fall behind, or a restart requires a full synchronization, you can trigger a manual recovery via the following RESTful API. 
+Rate limits are calculated in 1-minute windows. Exceeding 10 requests per minute will trigger rate limiting.
+Quotas are scoped individually by IP + sport_type + market_type. This means requests for different sport types or market types maintain independent quotas and will not compete with or block each other.
 
 ## 5.1 Recovery Scenarios
 
