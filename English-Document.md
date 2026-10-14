@@ -316,10 +316,6 @@ OddsPush deconstructs sports event changes into three core message types. Each t
     "isBreak": false,
     "bestOfMap": null,
     "gameStatus": 1,
-    "scoreData": {
-      "TotalThreePointers": "12",
-      "FreeThrowPercentage": "85%"
-    },
     "timerSuspend": false,
     "gameRound": 1,
     "beachVolleyballData": null,
