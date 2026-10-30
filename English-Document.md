@@ -392,7 +392,7 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `rain` | Bool | Is raining (Applicable to Beach Volleyball) |
 | `inPlayTime` | String | Readable match clock (e.g., "3Q '1") |
 | `sessionTime` | Double | Section duration |
-| `overTime` | Double | Overtime duration |
+| `overTime` | Double | Overtime duration <br/> In football matches, an Overtime of -1 is considered as no time limit.|
 | `isCountDownTimer` | Bool | Is in countdown mode |
 | `pausePeriod` | Int | Pause status |
 | `liveTimer` | DateTime | Reference for real-time clock |
