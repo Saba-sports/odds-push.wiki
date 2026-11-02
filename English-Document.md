@@ -632,6 +632,123 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `indoPrice` | Decimal | Indo odds |
 | `americanPrice` | Decimal | American odds |
 
+## 4.4 Bet Detail Model (OddsPushBetDetails)
+
+### 4.4.1 Sample Message JSON
+
+```json
+{
+  "messageType": 4,
+  "data": [
+    {
+      "trans_id": 588231346409701409,
+      "vendor_member_id": "qatest01",
+      "operator_id": "xxxx",
+      "league_id": 177665,
+      "LeagueName": [
+        {
+          "lang": "en",
+          "name": "NBA 2K26 Friendly Virtual (4x12 Mins)"
+        },
+        {
+          "lang": "cs",
+          "name": "NBA 2K26 友谊赛(4x12分钟)"
+        }
+      ],
+      "match_id": 11111,
+      "home_id": 6666,
+      "HomeTeamName": [
+        {
+          "lang": "en",
+          "name": "Brooklyn Nets (V)"
+        },
+        {
+          "lang": "cs",
+          "name": "布鲁克林篮网虚拟队"
+        }
+      ],
+      "away_id": 6677,
+      "AwayTeamName": [
+        {
+          "lang": "en",
+          "name": "Golden State Warriors (V)"
+        },
+        {
+          "lang": "cs",
+          "name": "金州勇士虚拟队"
+        }
+      ],
+      "match_datetime": "2026-11-02T01:20:00",
+      "sport_type": 2,
+      "bet_type": 1,
+      "parlay_ref_no": 0,
+      "odds": 1.85,
+      "stake": 10.0,
+      "transaction_time": "2026-11-01T23:58:03.567",
+      "ticket_status": "lose",
+      "winlost_amount": -10.0,
+      "after_amount": 100005.0,
+      "currency": 20,
+      "winlost_datetime": "2026-11-02T00:00:00",
+      "odds_type": 3,
+      "bet_team": "h",
+      "isLucky": "False",
+      "home_hdp": 0.0,
+      "away_hdp": 13.5,
+      "hdp": 13.5,
+      "betfrom": "v",
+      "islive": "0",
+      "home_score": null,
+      "away_score": null,
+      "settlement_time": "2026-11-02T01:40:06.163",
+      "customInfo1": "",
+      "customInfo2": "",
+      "customInfo3": "",
+      "customInfo4": "",
+      "customInfo5": "",
+      "ba_status": "0",
+      "version_key": 390476,
+      "CashoutEnabled": false,
+      "AlreadyCashout": false,
+      "CashoutPrice": 0,
+      "max_payout": 18.5
+    }
+  ]
+}
+```
+
+### 4.4.2 Field Definitions
+
+| Field Name | Field Type | Description |
+| :------------------ | :--------- | :----------------------------------------------------------------------------------- |
+| `TransId` | long | Bet ticket number |
+| `VendorMemberId` | string | Vendor member identifier |
+| `OperatorId` | string | Vendor (operator) account |
+| `LeagueId` | int | League ID |
+| `LeagueName` | array | League name |
+| `HomeTeamName` | array | Home team name |
+| `AwayTeamName` | array | Away team name |
+| `MatchDatetime` | DateTime | Match start time |
+| `BetType` | int | Bet type ID |
+| `Stake` | string | Bet amount |
+| `TransactionTime` | DateTime | Transaction time |
+| `TicketStatus` | string | Ticket status |
+| `WinlostAmount` | string | Win/loss amount |
+| `AfterAmount` | string | Member account balance after the bet |
+| `WinlostDatetime` | DateTime | Win/loss determination time |
+| `OddsType` | int | Odds type |
+| `BetTeam` | string | Selection the customer bet on |
+| `HomeHdp` | string | Home team handicap |
+| `AwayHdp` | string | Away team handicap |
+| `Hdp` | string | Handicap line |
+| `Islive` | string | Whether the match is in-play (live) |
+| `SettlementTime` | DateTime | Ticket settlement date and time |
+| `BaStatus` | string | Risk player flag |
+| `VersionKey` | int | Version identifier |
+| `CashoutEnabled` | bool | Whether real-time cash out is available |
+| `MaxPayout` | string | Maximum payout amount |
+| `SportType` | int | Sport type ID |
+
 # 5. Recovery API (RESTful)
 When RabbitMQ push notifications are interrupted, versions fall behind, or a restart requires a full synchronization, you can trigger a manual recovery via the following RESTful API. 
 Rate limits are calculated in 1-minute windows. Exceeding 10 requests per minute will trigger rate limiting.
