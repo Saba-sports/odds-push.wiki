@@ -157,6 +157,18 @@ OddsPush deconstructs sports event changes into three core message types. Each t
         * `BetType` (Market type).
         * `Selections`: List containing IDs, odds, and points (Point).
 
+
+3.1.4 Bet Detail Update (BetDetail)
+
+* MessageType: 4
+   * Trigger:
+      * Bet ticket information changes, e.g., running -> lose
+   * Core Content:
+      * Bet ticket identifier (TransId).
+      * Match identifier (MatchId).
+      * Bet details: including Stake (Stake), Win/Loss Amount (WinLostAmount), etc.
+
+
 # 4. Business Data Models
 
 ## 4.1 Event Model (OddsPushEvent)
