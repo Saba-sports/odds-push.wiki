@@ -96,6 +96,7 @@ OddsPush uses Topic Exchange mode. You must create your own Queue and bind it to
         * Subscribe to score updates for a specific event: `eventstate.*.*.12345` (where 12345 is the EventID)
         * Subscribe to all odds updates: `market.*.*.*`
         * Subscribe to system heartbeats: `heartbeat`
+        * Subscribe to bet details: `betdetails`
 
 ### 2.2.3 Health Check
 
