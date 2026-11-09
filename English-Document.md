@@ -232,7 +232,9 @@ OddsPush deconstructs sports event changes into three core message types. Each t
         "url": "https://stream.example.com/live/123674997",
         "language": "en"
       }
-    ]
+    ],
+    "hideLiveScore": false,
+    "hideTimer": false
   }
 }
 ```
@@ -287,6 +289,8 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `isLive` | Bool | Is a Live/Running match |
 | `streamingOption` | Int | Streaming option code |
 | `streamingLinks` | Array (Object) | List of available stream URLs |
+| `hideLiveScore` | Boolean | `true` = score hidden by back-office setting (hls = 1, SportType 2,3,4,24,26,28,32,47 only); all live scores in this message are 0. `false` = scores are real values |
+| `hideTimer` | Boolean | `true` = timeStatus = 1, timer is not displayed (`inPlayTime` is not shown) |
 
 #### streamingLink
 
@@ -362,7 +366,9 @@ OddsPush deconstructs sports event changes into three core message types. Each t
     "isCountDownTimer": true,
     "pausePeriod": 0,
     "liveTimer": "2026-03-13T05:12:54",
-    "iceHockeyLiveScore": null
+    "iceHockeyLiveScore": null,
+    "hideLiveScore": false,
+    "hideTimer": false
   }
 }
 ```
@@ -410,6 +416,8 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `pausePeriod` | Int | Pause status |
 | `liveTimer` | DateTime | Reference for real-time clock |
 | `iceHockeyLiveScore` | Object | Ice Hockey live scores |
+| `hideLiveScore` | Boolean | `true` = score hidden by back-office setting (hls = 1, SportType 2,3,4,24,26,28,32,47 only); all live scores in this message are 0. `false` = scores are real values |
+| `hideTimer` | Boolean | `true` = timeStatus = 1, timer is not displayed (`inPlayTime` is not shown) |
 
 #### VolleyBallLiveScore
 
