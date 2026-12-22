@@ -36,6 +36,8 @@ graph LR
 * **Multiple Sports**: Soccer, Basketball, Tennis, E-Sports, etc.
 * **Comprehensive Event Info**: Team basic data, kickoff time, real-time scores, red/yellow cards, etc.
 * **Rich Market Types**: Handicap (HDP), Over/Under (OU), 1x2, Correct Score, etc.
+* **Event Results**: Final scores after settlement, per-period/per-set scores, and sport-specific result details.
+* **Outrights**: League-level outright odds and their selections.
 
 # 2. Integration Guide
 
@@ -91,12 +93,19 @@ OddsPush uses Topic Exchange mode. You must create your own Queue and bind it to
 * **Routing Key Rules**:
   Hierarchical routing keys support on-demand subscription.
     * **Format**: `{"event"/"eventstate"/"market"/"heartbeat"}.{SportType}.{"live" or "nonlive"}.{EventID}`
+    * **Event Result Format**: `eventresult.{SportType}.{EventID}` (three segments only: event results are neither live nor nonlive)
+    * **Outright Format**: `outright.{SportType}.{LeagueID}` (three segments only: outrights are neither live nor nonlive, and the third segment is the LeagueID, not an EventID)
     * **Examples**:
         * Subscribe to all Soccer events: `event.1.*.*`
         * Subscribe to score updates for a specific event: `eventstate.*.*.12345` (where 12345 is the EventID)
         * Subscribe to all odds updates: `market.*.*.*`
         * Subscribe to system heartbeats: `heartbeat`
         * Subscribe to bet details: `betdetails`
+        * Subscribe to all event results: `eventresult.#` (or `eventresult.*.*`)
+        * Subscribe to Soccer event results only: `eventresult.1.*`
+        * Subscribe to all outrights: `outright.#` (or `outright.*.*`)
+        * Subscribe to Basketball outrights only: `outright.2.*`
+        * Subscribe to the outright of a specific league: `outright.*.179032` (where 179032 is the LeagueID)
 
 ### 2.2.3 Health Check
 
@@ -118,11 +127,13 @@ OddsPush uses architectural design and data versioning to ensure downstream serv
 OddsPush follows these principles when publishing:
 **Per-Event Ordering**: The system guarantees all updates (status, score, odds) for a single "EventID" are published to RabbitMQ in the chronological order they were generated.
 
+**Per-League Ordering (Outright)**: Outright messages carry no EventID. The system guarantees all outright updates for a single "LeagueID" are published to RabbitMQ in the chronological order they were generated.
+
 # 3. Core Message Envelope
 
 ## 3.1 Message Types
 
-OddsPush deconstructs sports event changes into three core message types. Each type is identified by the `messageType` field and carries different business logic in the `data` object.
+OddsPush deconstructs sports event changes into the following core message types. Each type is identified by the `messageType` field and carries different business logic in the `data` object.
 
 ### 3.1.1 Event Basic Info (Event)
 
@@ -162,12 +173,38 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 ### 3.1.4 Bet Detail Update (BetDetail)
 
 * **MessageType**: 4
-   * **Trigger**:
-      * Bet ticket information changes, e.g., running -> lose
-   * **Core Content**:
-      * Bet ticket identifier (TransId).
-      * Match identifier (MatchId).
-      * Bet details: including Stake (Stake), Win/Loss Amount (WinLostAmount), etc.
+    * **Trigger**:
+        * Bet ticket information changes, e.g., running -> lose
+    * **Core Content**:
+        * Bet ticket identifier (TransId).
+        * Match identifier (MatchId).
+        * Bet details: including Stake (Stake), Win/Loss Amount (WinLostAmount), etc.
+
+### 3.1.5 Event Result (EventResult)
+
+* **MessageType**: 5
+    * **Triggers**:
+        * An event result is produced or updated (e.g., full time, result correction, refund, or abandonment).
+    * **Core Content**:
+        * Event identifier (`eventId`), league, teams, and sport type.
+        * Full-time score, half-time score, and per-period/per-set scores (`sessionScores`, `overTimeScores`).
+        * Sport-specific result details (`soccerDetail`, `eSportDetail`, `baseballHits`, `winDetail`, `players`).
+    * **Notes**:
+        * Routing Key: `eventresult.{SportType}.{EventID}`.
+
+### 3.1.6 Outright
+
+* **MessageType**: 6
+    * **Triggers**:
+        * An outright is opened or closed.
+        * The odds, status, or maximum bet of any selection in the outright changes.
+    * **Core Content**:
+        * League identifier (`leagueId`) and league name.
+        * `sportType` and outright status (`outrightStatus`).
+        * `selections`: List containing selection IDs, teams, odds, status, and maximum bet.
+    * **Notes**:
+        * Routing Key: `outright.{SportType}.{LeagueID}`.
+        * An outright belongs to a league; the message carries no EventID.
 
 
 # 4. Business Data Models
@@ -770,10 +807,328 @@ OddsPush deconstructs sports event changes into three core message types. Each t
 | `MaxPayout` | string | Maximum payout amount |
 | `SportType` | int | Sport type ID |
 
+## 4.5 Event Result Model (OddsPushEventResult)
+
+`OddsPushEventResult` carries the result of a single event. The 41 fields below are **always present** in `data`; a field without a value is sent as `null`, never omitted.
+
+### 4.5.1 JSON Example
+
+Soccer (SportType = 1):
+
+```json
+{
+  "messageType": 5,
+  "data": {
+    "sportType": 1,
+    "leagueId": 650,
+    "leagueName": "BRAZIL SERIE B",
+    "countryCode": "BRA",
+    "eventId": 90409081,
+    "homeId": 443483,
+    "homeName": "Goias GO",
+    "awayId": 23176,
+    "awayName": "Brusque SC",
+    "eSportGroup": 0,
+    "gameSession": 0,
+    "isTest": false,
+    "htHomeScore": "2",
+    "htAwayScore": "0",
+    "homeScore": "4",
+    "awayScore": "1",
+    "homeGameScore": null,
+    "awayGameScore": null,
+    "sessionScores": null,
+    "overTimeScores": null,
+    "gameStatus": "completed",
+    "winDetail": null,
+    "eventTime": "2026-11-18 01:25:17",
+    "eventCode": null,
+    "eSportDetail": null,
+    "lastChangeTime": 1794980531,
+    "soccerDetail": {
+      "firstGoal": "h",
+      "lastGoal": "h",
+      "firstHtGoal": null,
+      "lastHtGoal": null,
+      "goalSequence": "H.H.H.A.H.",
+      "cornerSequence": null,
+      "penaltySequence": null,
+      "firstGoalMethod": null,
+      "specialDataList": [],
+      "deathSuddenPenaltySequence": null,
+      "isPenaltyHandicap": false,
+      "isPenaltyOverUnder": false
+    },
+    "leagueGroupId": 0,
+    "secondAwayScore": null,
+    "firstHomeScore": null,
+    "firstAwayScore": null,
+    "secondHomeScore": null,
+    "leagueSort": 0,
+    "sportName": "Soccer",
+    "parentId": 0,
+    "childMatchType": 0,
+    "leagueLogo": "https://{imageDomain}/leagueimg/l_650.png",
+    "homeTeamLogo": "https://{imageDomain}/teamimg/t_443483.png",
+    "awayTeamLogo": "https://{imageDomain}/teamimg/t_23176.png",
+    "players": null,
+    "baseballHits": null
+  }
+}
+```
+
+Basketball (SportType = 2), showing only the fields whose structure differs:
+
+```json
+{
+  "messageType": 5,
+  "data": {
+    "sportType": 2,
+    "eventId": 114568427,
+    "gameSession": 4,
+    "homeScore": "162",
+    "awayScore": "131",
+    "sessionScores": [
+      { "homeScore": "32", "awayScore": "28", "isRefund": false },
+      { "homeScore": "33", "awayScore": "27", "isRefund": false },
+      { "homeScore": "31", "awayScore": "27", "isRefund": false },
+      { "homeScore": "35", "awayScore": "25", "isRefund": false }
+    ],
+    "overTimeScores": [
+      { "homeScore": "31", "awayScore": "24", "isRefund": false }
+    ],
+    "soccerDetail": null,
+    "players": {
+      "1327835": {
+        "points": "12",
+        "threePtFgMade": "20",
+        "blocks": "11",
+        "otherInfo": "1327835,918753",
+        "playerId": "1327835",
+        "teamId": "918753",
+        "playerName": "Paige Bueckers (Wings)",
+        "teamName": "Dallas Wings (W)"
+      }
+    }
+  }
+}
+```
+
+### 4.5.2 Field Definitions
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `sportType` | Int | Sport type code (e.g., 1 for Soccer) |
+| `sportName` | String | Sport name (English) |
+| `leagueId` | Int | Unique league identifier |
+| `leagueName` | String | League name (English) |
+| `leagueSort` | Int | League display sort weight; nullable |
+| `leagueGroupId` | Int | League group ID (0 when not applicable) |
+| `leagueLogo` | String | Full league logo URL (`{imageDomain}/leagueimg/{filename}`); null when not provided |
+| `countryCode` | String | League country code |
+| `eventId` | Int | Unique event identifier |
+| `parentId` | Int | Parent event ID (0 when the event is not a child event) |
+| `childMatchType` | Int | Child event type. Only 202 (Penalty Handicap (HDP)) and 203 (Penalty Over/Under (OU)) are currently supported; 0 for a regular event |
+| `homeId` | Int | Unique home team identifier |
+| `homeName` | String | Home team name (English) |
+| `homeTeamLogo` | String | Full home team logo URL (`{imageDomain}/teamimg/{filename}`); null when not provided |
+| `awayId` | Int | Unique away team identifier |
+| `awayName` | String | Away team name (English) |
+| `awayTeamLogo` | String | Full away team logo URL (`{imageDomain}/teamimg/{filename}`); null when not provided |
+| `eSportGroup` | Int | E-Sports group: 1 = Dota2, 2 = LOL, 3 = CS2, 4 = KOG, 99 = Others; 0 when not applicable |
+| `gameSession` | Int | Number of sessions in the event |
+| `isTest` | Bool | Is test data |
+| `eventTime` | String | Event (kickoff) time, format `yyyy-MM-dd HH:mm:ss` |
+| `eventCode` | String | Event code; nullable |
+| `gameStatus` | String | Result status, e.g., `completed`. Possible values: Running, Completed, Refund FT (refund, full time), Refund HT (refund, half time), Refund, Pending (postponed), Abandoned 1H (abandoned in the first half), Abandoned 2H (abandoned in the second half), Under Settlement, Result Pending |
+| `lastChangeTime` | Int64 | Last change time of the result. Use it with `eventId` to deduplicate and keep only the latest result |
+| `htHomeScore` | String | Home half-time score |
+| `htAwayScore` | String | Away half-time score |
+| `homeScore` | String | Home full-time score |
+| `awayScore` | String | Away full-time score |
+| `firstHomeScore` | String | Home first innings score; Cricket (50) only |
+| `firstAwayScore` | String | Away first innings score; Cricket (50) only |
+| `secondHomeScore` | String | Home second innings score; Cricket (50) only |
+| `secondAwayScore` | String | Away second innings score; Cricket (50) only |
+| `homeGameScore` | String | Home total score; applies to Tennis (5), Volleyball (6), Badminton (9), Squash (30), Beach Volleyball (45), Sepak Takraw (48) |
+| `awayGameScore` | String | Away total score; same sports as `homeGameScore` |
+| `sessionScores` | Array (SessionScore) | Per-period/per-set scores (in order); null when there is no data |
+| `overTimeScores` | Array (SessionScore) | Overtime scores (in order); null when there is no data |
+| `soccerDetail` | Object (SoccerDetail) | Soccer result details. Sent for Soccer (1) only; null for other sports |
+| `eSportDetail` | String | E-Sports result details (result of each map), as a JSON string. Sent for E-Sports (43) only; null for other sports |
+| `baseballHits` | String | Baseball hits, as a JSON string (same structure as SessionScore). Sent for Baseball (8) only; null for other sports |
+| `winDetail` | String | Details of the winning method. Sent for Muay Thai (44) only; null for other sports |
+| `players` | Object (Players) | Basketball player-market result details, keyed by player ID. Null when there are no player statistics |
+
+> **Note**: `leagueName`, `homeName`, `awayName`, and `sportName` are English only. A score of `"-"` means that period/set was not played.
+
+#### SessionScore
+
+Element of `sessionScores` and `overTimeScores`.
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `homeScore` | String | Home score for the period (`"-"` = not played) |
+| `awayScore` | String | Away score for the period (`"-"` = not played) |
+| `isRefund` | Bool | Whether this period is refunded |
+
+#### SoccerDetail
+
+All keys are camelCase. Fields are passed through from the data source as-is and new fields may be added later; ignore any field you do not recognize.
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `firstGoal` | String | Team that scored the first goal: `h` = Home, `a` = Away, `null` = none |
+| `lastGoal` | String | Team that scored the last goal: `h` / `a` / `null` |
+| `firstHtGoal` | String | Team that scored the first goal of the first half: `h` / `a` / `null` |
+| `lastHtGoal` | String | Team that scored the last goal of the first half: `h` / `a` / `null` |
+| `goalSequence` | String | Goal sequence |
+| `cornerSequence` | String | Corner sequence |
+| `penaltySequence` | String | Penalty goal sequence |
+| `deathSuddenPenaltySequence` | String | Sudden-death penalty goal sequence |
+| `firstGoalMethod` | String | Method of the first goal: Shot, Header, Penalty, Free Kick, Own Goal, No Goal |
+| `isPenaltyHandicap` | Bool | Whether this is a Penalty Handicap result |
+| `isPenaltyOverUnder` | Bool | Whether this is a Penalty Over/Under result |
+| `specialDataList` | Array (SpecialData) | Results of related special events (e.g., penalty child events) |
+
+##### SpecialData
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `leagueId` | Int | League ID |
+| `leagueName` | String | League name (English) |
+| `eventId` | Int | Event ID |
+| `homeName` | String | Home team name (English) |
+| `awayName` | String | Away team name (English) |
+| `homeScore` | String | Home full-time score |
+| `awayScore` | String | Away full-time score |
+| `sort` | Int | Sort order |
+| `goalSequence` | String | Goal sequence |
+| `penaltySequence` | String | Penalty goal sequence |
+| `homeLogo` / `awayLogo` / `leagueLogo` | String | Logo **filename** only (not a full URL) |
+
+#### Players
+
+An object keyed by player ID; each value contains the fields below. All statistics are strings (`"-"` or null when there is no data).
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `points` | String | Player points |
+| `assists` | String | Assists |
+| `rebounds` | String | Rebounds |
+| `threePtFgMade` | String | Three-point field goals made |
+| `blocks` | String | Blocks |
+| `steals` | String | Steals |
+| `otherInfo` | String | Additional info (e.g., `"playerId,teamId"`) |
+| `playerId` | String | Player ID |
+| `teamId` | String | Team ID |
+| `playerName` | String | Player name (English) |
+| `teamName` | String | Team name (English) |
+
+## 4.6 Outright Model (OddsPushOutright)
+
+`OddsPushOutright` carries the outright of a single league.
+
+Every field below is **always present** in `data`; a field without a value is sent as `null`, never omitted. All sport types and all `outrightStatus` values share the same structure.
+
+### 4.6.1 JSON Example
+
+Open (running):
+
+```json
+{
+  "messageType": 6,
+  "data": {
+    "leagueId": 179032,
+    "leagueName": "NBA 2026/2027 - WINNER",
+    "sportType": 2,
+    "matchCode": "BB0200",
+    "eventDate": "2027-04-14T00:00:00",
+    "isTest": false,
+    "outrightStatus": "running",
+    "leagueGroup": "SPECIALS",
+    "leagueGroupId": 67,
+    "leagueSort": null,
+    "versionKey": 134294912743,
+    "selections": [
+      {
+        "outrightOddsId": 7642097,
+        "teamId": 1975,
+        "teamName": "Boston Celtics",
+        "price": 451.0000,
+        "changeTime": "2026-12-17T01:17:45.063",
+        "oddsStatus": "running",
+        "maxBet": 100
+      }
+    ]
+  }
+}
+```
+
+Closed, with no selections:
+
+```json
+{
+  "messageType": 6,
+  "data": {
+    "leagueId": 184751,
+    "leagueName": null,
+    "sportType": 1,
+    "matchCode": null,
+    "eventDate": "2026-12-18T00:00:00",
+    "isTest": false,
+    "outrightStatus": "closed",
+    "leagueGroup": null,
+    "leagueGroupId": 0,
+    "leagueSort": null,
+    "versionKey": null,
+    "selections": []
+  }
+}
+```
+
+### 4.6.2 Field Definitions
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `data` | OddsPushOutright | Outright model structure |
+| `leagueId` | Int | Unique league identifier; also identifies the outright (third segment of the Routing Key) |
+| `leagueName` | String | League name (English); null when unavailable |
+| `sportType` | Int | Sport type code (e.g., 2 for Basketball) |
+| `matchCode` | String | Match code; nullable |
+| `eventDate` | DateTime | Event date of the outright |
+| `isTest` | Bool | Is test data |
+| `outrightStatus` | String | Outright status, e.g., `running`, `closed`; nullable |
+| `leagueGroup` | String | League group name; nullable |
+| `leagueGroupId` | Int | League group ID (0 when not applicable) |
+| `leagueSort` | Int | League display sort weight; nullable |
+| `versionKey` | Int64 | Version identifier; nullable |
+| `selections` | Array (Selection) | List of selections; an empty array `[]` when there are none |
+
+#### Selection
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `outrightOddsId` | Int64 | Unique selection identifier |
+| `teamId` | Int | Unique team (selection) identifier |
+| `teamName` | String | Team (selection) name (English); null when unavailable |
+| `price` | Decimal | Odds, sent as a JSON number with its decimal places kept (e.g., `451.0000`) |
+| `changeTime` | DateTime | Last change time of the selection |
+| `oddsStatus` | String | Selection status, e.g., `running`; nullable |
+| `maxBet` | Decimal | Maximum bet amount, sent as a JSON number |
+
+> **Notes**:
+> * `leagueName` and `teamName` are English only. When a name is unavailable it is `null` and the message is still sent; use `leagueId` and `teamId` as identifiers.
+> * When an outright closes, a message with `outrightStatus` = `closed` is sent, and its `selections` may be an empty array. Close the outright on your side accordingly.
+> * Outrights for Cricket (50) and Kabaddi (47) are not provided.
+> * The Recovery API does not currently support outrights.
+
 # 5. Recovery API (RESTful)
-When RabbitMQ push notifications are interrupted, versions fall behind, or a restart requires a full synchronization, you can trigger a manual recovery via the following RESTful API. 
+When RabbitMQ push notifications are interrupted, versions fall behind, or a restart requires a full synchronization, you can trigger a manual recovery via the following RESTful API.
 Rate limits are calculated in 1-minute windows. Exceeding 10 requests per minute will trigger rate limiting.
 Quotas are scoped individually by IP + sport_type + market_type. This means requests for different sport types or market types maintain independent quotas and will not compete with or block each other.
+
+> The Recovery API currently covers Event, EventState, and Market only; Outright is not supported.
 
 ## 5.1 Recovery Scenarios
 
@@ -825,9 +1180,9 @@ Used to recover basic match information.
 | `vendor_id` | String | Yes | Provided separately |
 
 * **Response**:
-  * Returns `List<OddsPushEvents>`. For detailed structure and JSON example, please refer to [4.1.1 JSON Example](#411-json-example).
+    * Returns `List<OddsPushEvents>`. For detailed structure and JSON example, please refer to [4.1.1 JSON Example](#411-json-example).
 
-## 5.3 RecoverEventStates
+## 5.4 RecoverEventStates
 Used to recover scores and match period status information.
 * **Endpoint**: `/api/push/RecoverEventStates`
 * **Method**: `POST`
@@ -843,9 +1198,9 @@ Used to recover scores and match period status information.
 | `vendor_id` | String | Yes | Provided separately |
 
 * **Response**:
-  * Returns `List<OddsPushEventStates>`. For detailed structure and JSON example, please refer to [4.2.1 JSON Example](#421-json-example).
+    * Returns `List<OddsPushEventStates>`. For detailed structure and JSON example, please refer to [4.2.1 JSON Example](#421-json-example).
 
-## 5.4 RecoverMarkets
+## 5.5 RecoverMarkets
 Used to recover market and odds information.
 * **Endpoint**: `/api/push/RecoverMarkets`
 * **Method**: `POST`
@@ -862,4 +1217,4 @@ Used to recover market and odds information.
 | `vendor_id` | String | Yes | Provided separately |
 
 * **Response**:
-  * Returns `OddsPushMarkets`. For detailed structure and JSON example, please refer to [4.3.1 JSON Example](#431-json-example).
+    * Returns `OddsPushMarkets`. For detailed structure and JSON example, please refer to [4.3.1 JSON Example](#431-json-example).
